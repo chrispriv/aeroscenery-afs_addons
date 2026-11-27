@@ -85,17 +85,6 @@ function baseName(fileName) {
   return fileName.replace(/\.(png|jpe?g|webp|wav|ttx|tsb)$/i, "") || "asset";
 }
 
-function ttxDownloadName(base, format) {
-  const tag =
-    {
-      type_rgb_etc2: "etc2",
-      type_rgba_etc2: "etc2a",
-      type_rgb_s3tc_dxt1: "dxt1",
-      type_rgba_s3tc_dxt5: "dxt5",
-    }[format] || "ttx";
-  return `${base}_${tag}.ttx`;
-}
-
 function formatBytes(n) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -172,7 +161,7 @@ async function handleFiles(files) {
         const ttxUrl = trackUrl(
           URL.createObjectURL(new Blob([encoded.bytes], { type: "application/octet-stream" }))
         );
-        const outName = ttxDownloadName(base, encoded.format);
+        const outName = `${base}.ttx`;
         row.querySelector(".result-name").textContent = `${file.name} → ${outName}`;
         actions.appendChild(downloadLink(ttxUrl, outName, "Download .ttx"));
 

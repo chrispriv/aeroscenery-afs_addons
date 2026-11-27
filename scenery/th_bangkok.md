@@ -96,8 +96,8 @@ HD Photo scenery covering Bangkok, the capital of Thailand, as well its surround
 
 <div class="download-panel">
 
-<a class="download-button" href="">
-Download Images (#.# GB)
+<a class="download-button" href="https://drive.google.com/file/d/15IQcfKy0LTMspKfuYmR8iaTQv9sH1gqp/view?usp=drive_link">
+Download Images (2.13 GB)
 </a>
 
 </div>
@@ -108,8 +108,8 @@ Download Images (#.# GB)
 
 <div class="download-panel">
 
-<a class="download-button" href="">
-Download Images (#.# GB)
+<a class="download-button" href="https://drive.google.com/file/d/1cPzh6UVV0Q0TUm0GDJtT9krCjQL2Dm3D/view?usp=sharing">
+Download Images (1.02 GB)
 </a>
 
 </div>
