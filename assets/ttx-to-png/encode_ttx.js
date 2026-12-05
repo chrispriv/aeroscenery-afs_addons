@@ -1,12 +1,14 @@
 /**
- * PNG/JPG pixels → plain Aerofly .ttx (compress_file=false).
+ * PNG/JPG pixels → Aerofly .ttx (compress_file, LZHAM).
  *
  * GPU formats: ETC2 (mobile) and DXT1/DXT5 (PC), full mip chain.
  * Container IDs match the Python Generic Decoder encoder.
  * ETC2 uses individual + differential modes (Khronos bit layout).
- * There is no LZHAM compress in the browser build — the page only
- * ships the inflater. Aerofly reads plain TTX (compress_file off).
+ * File compression matches ttx_converter._compress_file_container:
+ * the outermost 32-byte plain header is not part of the LZHAM payload.
  */
+import { lzhamCompressRaw } from "./tm.js";
+import { wrapSoundContainer } from "./tsb.js";
 
 const TYPE_STRING = hex("626e73bd8c7628a4");
 const TYPE_INT32 = hex("a223d13e723446c3");
@@ -843,8 +845,12 @@ export async function encodeRgbaToTtx(rgba, width, height, opts = {}) {
   const onStatus = opts.onStatus;
   const src = opts.flip ? flipCopy(rgba, width, height) : rgba;
   const { payload, mips } = await encodeChain(src, width, height, fmt, onStatus);
-  if (onStatus) onStatus("Building plain TTX…");
-  const bytes = buildPlain(fmt, width, height, payload, mips);
+  if (onStatus) onStatus("Compressing TTX…");
+  const plain = buildPlain(fmt, width, height, payload, mips);
+  // Same cut as the Python encoder: inflate(file) == plain[0x20:].
+  const inner = plain.subarray(32);
+  const raw = await lzhamCompressRaw(inner);
+  const bytes = wrapSoundContainer(inner, raw);
   const po2 = isPo2(width) && isPo2(height);
   return {
     bytes,
@@ -852,7 +858,7 @@ export async function encodeRgbaToTtx(rgba, width, height, opts = {}) {
     height,
     format: fmt,
     mips,
-    compressed: false,
+    compressed: true,
     po2,
     warning: po2
       ? ""

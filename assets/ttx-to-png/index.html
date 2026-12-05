@@ -13,7 +13,7 @@
         <p class="lede">
           Drop Aerofly&nbsp;FS <code>.ttx</code> textures or <code>.tsb</code> sounds.
           Decoding runs in your browser — nothing is uploaded.
-          Drop a PNG or JPEG to write a plain <code>.ttx</code> (ETC2 for mobile, DXT for PC).
+          Drop a PNG or JPEG to write a <code>.ttx</code> (ETC2 for mobile, DXT for PC, <code>compress_file</code>).
           Drop a <code>.wav</code> to write a <code>.tsb</code>
           (22050&nbsp;Hz, mono, 16-bit PCM, <code>compress_file</code>).
         </p>
@@ -29,7 +29,7 @@
             hidden
           />
           <span class="drop-title">Drop .ttx / .tsb / .png / .wav here</span>
-          <span class="drop-hint">.png / .jpg → plain .ttx · .wav → .tsb · tap to choose</span>
+          <span class="drop-hint">.png / .jpg → .ttx · .wav → .tsb · tap to choose</span>
         </label>
 
         <label class="opt" for="encodeFormat">
@@ -58,8 +58,7 @@
           sounds in Aerofly are 22050&nbsp;Hz, mono, 16-bit PCM.
           Re-encoding casually can look or sound wrong or crash the game.
           PNG → <code>.ttx</code> and WAV → <code>.tsb</code> are unofficial encoders.
-          Textures are plain (<code>compress_file</code> off).
-          Sounds are <code>compress_file</code> (LZHAM), which Aerofly needs in order to read <code>mono16</code>.
+          Textures and sounds are <code>compress_file</code> (LZHAM), the same wrapper the Python converter writes.
           Block formats are lossy. Prefer the IPACS converter for anything you ship.
         </p>
         <p>

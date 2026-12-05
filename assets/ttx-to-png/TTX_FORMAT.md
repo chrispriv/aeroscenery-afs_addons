@@ -338,7 +338,7 @@ Cultivation tiles (`tile_*.toc`) share the container but store dense building da
 | `layers > 1`, non-`target_2d` | Not explored |
 | DXT3/DXT5 decode | Supported (`type_rgba_s3tc_dxt3` / `dxt5`) |
 | Bit-exact original PNG from DXT/ETC | Impossible (lossy). Solid B/W DXT1 synthetics can round-trip exactly |
-| PNG → TTX | Browser writes plain (`compress_file=false`) ETC2 or DXT1/DXT5. LZHAM file compression still needs the official converter |
+| PNG → TTX | Browser writes `compress_file` ETC2 or DXT1/DXT5. LZHAM payload is the plain container without its outermost 32 bytes, same as the Python encoder |
 | WAV → TSB | Browser writes `compress_file` mono16 at 22050 Hz (LZHAM, same wrapper as shipping sounds). Other WAV layouts are refused |
 | JSON → TOC encode | Removed from the browser tool |
 | TSB stereo / other rates | Not in corpus yet; `mono16` @ 22050 confirmed |

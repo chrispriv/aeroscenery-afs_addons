@@ -5,7 +5,7 @@ Client-side Aerofly FS converter. Nothing is uploaded.
 | Input | Output |
 |-------|--------|
 | `.ttx` | PNG preview |
-| PNG / JPEG / WebP | plain `.ttx` (ETC2 or DXT1/DXT5) |
+| PNG / JPEG / WebP | `.ttx` (ETC2 or DXT1/DXT5, `compress_file`) |
 | `.tsb` | WAV |
 | `.wav` (22050 Hz, mono, 16-bit PCM) | `.tsb` (`compress_file`, LZHAM) |
 
@@ -19,7 +19,7 @@ The downloaded PNG is a **preview of GPU texture data inside the `.ttx`**, not a
 - Block formats (DXT / ETC / ASTC) are **lossy** — pixels will not match the pre-convert source.
 - **`type_r`** is a single channel (often a mask); the PNG is a grayscale visualization.
 - **`type_rg_rgtc2`** stores only normal XY; the PNG **reconstructs Z** for viewing.
-- PNG → `.ttx` in this page is an **unofficial** encoder. ETC2 and DXT are lossy. The file is plain (`compress_file` off — no LZHAM). Images with alpha become ETC2 RGBA or DXT5. Prefer the official IPACS converter for anything you ship.
+- PNG → `.ttx` in this page is an **unofficial** encoder. ETC2 and DXT are lossy. The file is `compress_file` (LZHAM), same outer wrapper as the Python converter. Images with alpha become ETC2 RGBA or DXT5. Prefer the official IPACS converter for anything you ship.
 
 ## Deploy
 
@@ -60,7 +60,7 @@ cd web/ttx-to-png
 python3 -m http.server 8765
 # open http://localhost:8765
 node test_decode.mjs   # decode smoke tests
-node test_encode.mjs   # PNG pixels → plain TTX round-trip
+node test_encode.mjs   # PNG pixels → compress_file TTX round-trip
 node test_wav_tsb.mjs  # WAV → plain inner TSB, rejects other layouts
 ```
 

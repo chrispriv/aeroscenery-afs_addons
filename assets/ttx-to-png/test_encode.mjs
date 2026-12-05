@@ -1,10 +1,11 @@
 /**
- * Node smoke test for PNG pixels → plain TTX.
+ * Node smoke test for PNG pixels → compress_file TTX.
  *   node test_encode.mjs
  */
 import { encodeRgbaToTtx } from "./encode_ttx.js";
 import { parseTexture, decodeDxt1 } from "./ttx.js";
 import { decodeEtc2Rgb, decodeEtc2Rgba, decodeBc3 } from "./gpu_decode.js";
+import { inflateTtx } from "./tm.js";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -31,7 +32,10 @@ function px(rgba, w, x, y) {
 }
 
 async function decodeTop(bytes) {
-  const info = parseTexture(bytes);
+  assert(bytes[0] === 0xb5 && bytes[1] === 0xfe, "compress_file magic");
+  const inner = await inflateTtx(bytes);
+  assert(inner[0] === 0xa6 && inner[1] === 0x97, "inflated plain magic");
+  const info = parseTexture(inner);
   let rgba;
   if (info.format === "type_rgb_etc2") rgba = await decodeEtc2Rgb(info.pixels, info.width, info.height);
   else if (info.format === "type_rgba_etc2") rgba = await decodeEtc2Rgba(info.pixels, info.width, info.height);
@@ -47,8 +51,8 @@ async function testSolid(family, expectFmt, mips) {
   const src = fill(w, h, () => [220, 30, 40, 255]);
   const enc = await encodeRgbaToTtx(src, w, h, { family });
   assert(enc.format === expectFmt, `${family} format ${enc.format}`);
-  assert(enc.bytes[0] === 0xa6, "plain magic");
-  assert(enc.compressed === false, "plain container");
+  assert(enc.bytes[0] === 0xb5, "compress_file magic");
+  assert(enc.compressed === true, "compress_file");
   assert(enc.mips === mips, `${family} mips ${enc.mips}`);
   const { info, rgba } = await decodeTop(enc.bytes);
   assert(info.width === w && info.height === h, "dims");

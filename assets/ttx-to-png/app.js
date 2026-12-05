@@ -150,7 +150,7 @@ async function handleFiles(files) {
           `${encoded.width}×${encoded.height}`,
           encoded.format,
           `${encoded.mips} mips`,
-          "plain",
+          "compress_file",
           formatBytes(encoded.bytes.length),
           `${ms} ms`,
           flipEl.checked ? "flipped" : "no flip",
