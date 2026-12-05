@@ -36,6 +36,9 @@ const ETC_MOD = [
   [47, 183, -47, -183],
 ];
 
+/** Larger modifier of each table, used to pick a table from the block's spread. */
+const ETC_LARGE = [8, 17, 29, 42, 60, 80, 106, 183];
+
 /** EAC unsigned modifier tables, index 0..7 left to right (Khronos). */
 const EAC_MOD = [
   [-3, -6, -9, -15, 2, 5, 8, 14],
@@ -201,45 +204,65 @@ function e5(q) {
   return (q << 3) | (q >> 2);
 }
 
-function writeBE64(out, offset, word) {
-  for (let i = 0; i < 8; i++) {
-    out[offset + i] = Number((word >> BigInt(56 - 8 * i)) & 0xffn);
-  }
+function writeHiLo(out, hi, lo) {
+  out[0] = hi >>> 24;
+  out[1] = (hi >>> 16) & 255;
+  out[2] = (hi >>> 8) & 255;
+  out[3] = hi & 255;
+  out[4] = lo >>> 24;
+  out[5] = (lo >>> 16) & 255;
+  out[6] = (lo >>> 8) & 255;
+  out[7] = lo & 255;
 }
 
-function sample3(rgba, w, h, x, y) {
+function sampleAt(rgba, w, h, x, y) {
   if (x >= w) x = w - 1;
   if (y >= h) y = h - 1;
-  const i = (y * w + x) * 4;
-  return [rgba[i], rgba[i + 1], rgba[i + 2], i];
+  return (y * w + x) * 4;
 }
 
-function subMean(rgba, w, h, bx, by, pairs) {
+// Reused across blocks. Encode runs on one call stack, so these are not re-entered.
+const meanScratch = [0, 0, 0];
+const trialCodes = new Uint8Array(16);
+const subCodes0 = new Uint8Array(16);
+const subCodes1 = new Uint8Array(16);
+const bestCodes = new Uint8Array(16);
+const etcOut = new Uint8Array(8);
+const eacAlphas = new Uint8Array(16);
+const eacIdx = new Uint8Array(16);
+const eacTrial = new Uint8Array(16);
+const eacOut = new Uint8Array(8);
+const indHold = { err: 0, table: 0, r: 0, g: 0, b: 0 };
+
+function subMeanInto(rgba, w, h, bx, by, pairs, out) {
   let r = 0;
   let g = 0;
   let b = 0;
   const ox = bx * 4;
   const oy = by * 4;
   for (let p = 0; p < 8; p++) {
-    const s = sample3(rgba, w, h, ox + pairs[p * 3], oy + pairs[p * 3 + 1]);
-    r += s[0];
-    g += s[1];
-    b += s[2];
+    const i = sampleAt(rgba, w, h, ox + pairs[p * 3], oy + pairs[p * 3 + 1]);
+    r += rgba[i];
+    g += rgba[i + 1];
+    b += rgba[i + 2];
   }
-  return [r / 8, g / 8, b / 8];
+  out[0] = r / 8;
+  out[1] = g / 8;
+  out[2] = b / 8;
+  return out;
 }
 
-function paintError(rgba, w, h, bx, by, pairs, base, table, codes) {
+function paintError(rgba, w, h, bx, by, pairs, br, bg, bb, table, codes) {
   const mods = ETC_MOD[table];
-  const br = base[0];
-  const bg = base[1];
-  const bb = base[2];
   const ox = bx * 4;
   const oy = by * 4;
   let err = 0;
   for (let p = 0; p < 8; p++) {
     const letter = pairs[p * 3 + 2];
-    const s = sample3(rgba, w, h, ox + pairs[p * 3], oy + pairs[p * 3 + 1]);
+    const i = sampleAt(rgba, w, h, ox + pairs[p * 3], oy + pairs[p * 3 + 1]);
+    const sr = rgba[i];
+    const sg = rgba[i + 1];
+    const sb = rgba[i + 2];
     let bestC = 0;
     let bestD = 0x7fffffff;
     for (let c = 0; c < 4; c++) {
@@ -253,61 +276,103 @@ function paintError(rgba, w, h, bx, by, pairs, base, table, codes) {
       else if (g > 255) g = 255;
       if (b < 0) b = 0;
       else if (b > 255) b = 255;
-      const dr = r - s[0];
-      const dg = g - s[1];
-      const db = b - s[2];
+      const dr = r - sr;
+      const dg = g - sg;
+      const db = b - sb;
       const d = dr * dr + dg * dg + db * db;
       if (d < bestD) {
         bestD = d;
         bestC = c;
       }
     }
-    if (codes) codes[letter] = bestC;
+    codes[letter] = bestC;
     err += bestD;
   }
   return err;
 }
 
-function bestIndividual(rgba, w, h, bx, by, pairs, codes) {
-  const mean = subMean(rgba, w, h, bx, by, pairs);
-  const q = [q4(mean[0]), q4(mean[1]), q4(mean[2])];
-  let bestErr = 0x7fffffff;
-  let bestTable = 0;
-  let bestBase = [0, 0, 0];
-  const trial = new Uint8Array(16);
-  for (let t = 0; t < 8; t++) {
-    for (let step = 0; step < 3; step++) {
-      const d = step === 0 ? 0 : step === 1 ? -1 : 1;
-      const base = [
-        e4(Math.max(0, Math.min(15, q[0] + d))),
-        e4(Math.max(0, Math.min(15, q[1] + d))),
-        e4(Math.max(0, Math.min(15, q[2] + d))),
-      ];
-      const err = paintError(rgba, w, h, bx, by, pairs, base, t, trial);
-      if (err < bestErr) {
-        bestErr = err;
-        bestTable = t;
-        bestBase = base;
-        codes.set(trial);
-      }
-    }
+function subSpread(rgba, w, h, bx, by, pairs) {
+  const mean = subMeanInto(rgba, w, h, bx, by, pairs, meanScratch);
+  const mr = mean[0];
+  const mg = mean[1];
+  const mb = mean[2];
+  const ox = bx * 4;
+  const oy = by * 4;
+  let spread = 0;
+  for (let p = 0; p < 8; p++) {
+    const i = sampleAt(rgba, w, h, ox + pairs[p * 3], oy + pairs[p * 3 + 1]);
+    let dr = rgba[i] - mr;
+    let dg = rgba[i + 1] - mg;
+    let db = rgba[i + 2] - mb;
+    if (dr < 0) dr = -dr;
+    if (dg < 0) dg = -dg;
+    if (db < 0) db = -db;
+    let d = dr;
+    if (dg > d) d = dg;
+    if (db > d) d = db;
+    if (d > spread) spread = d;
   }
-  return { err: bestErr, table: bestTable, base: bestBase };
+  return spread;
 }
 
-function scoreFixed(rgba, w, h, bx, by, pairs, base, codes) {
-  let bestErr = 0x7fffffff;
-  let bestTable = 0;
-  const trial = new Uint8Array(16);
+function tableForSpread(spread) {
+  let best = 0;
+  let bd = 0x7fffffff;
   for (let t = 0; t < 8; t++) {
-    const err = paintError(rgba, w, h, bx, by, pairs, base, t, trial);
+    let d = spread - ETC_LARGE[t];
+    if (d < 0) d = -d;
+    if (d < bd) {
+      bd = d;
+      best = t;
+    }
+  }
+  return best;
+}
+
+function bestIndividual(rgba, w, h, bx, by, pairs, codes, out) {
+  const spread = subSpread(rgba, w, h, bx, by, pairs);
+  const q0 = q4(meanScratch[0]);
+  const q1 = q4(meanScratch[1]);
+  const q2 = q4(meanScratch[2]);
+  const br = e4(q0);
+  const bg = e4(q1);
+  const bb = e4(q2);
+  const tMid = tableForSpread(spread);
+  const tLo = tMid > 0 ? tMid - 1 : 0;
+  const tHi = tMid < 7 ? tMid + 1 : 7;
+  let bestErr = 0x7fffffff;
+  let bestTable = tMid;
+  for (let t = tLo; t <= tHi; t++) {
+    const err = paintError(rgba, w, h, bx, by, pairs, br, bg, bb, t, trialCodes);
     if (err < bestErr) {
       bestErr = err;
       bestTable = t;
-      codes.set(trial);
+      codes.set(trialCodes);
     }
   }
-  return { err: bestErr, table: bestTable };
+  out.err = bestErr;
+  out.table = bestTable;
+  out.r = br;
+  out.g = bg;
+  out.b = bb;
+}
+
+function scoreFixed(rgba, w, h, bx, by, pairs, br, bg, bb, codes) {
+  const spread = subSpread(rgba, w, h, bx, by, pairs);
+  const tMid = tableForSpread(spread);
+  const tLo = tMid > 0 ? tMid - 1 : 0;
+  const tHi = tMid < 7 ? tMid + 1 : 7;
+  let bestErr = 0x7fffffff;
+  let bestTable = tMid;
+  for (let t = tLo; t <= tHi; t++) {
+    const err = paintError(rgba, w, h, bx, by, pairs, br, bg, bb, t, trialCodes);
+    if (err < bestErr) {
+      bestErr = err;
+      bestTable = t;
+      codes.set(trialCodes);
+    }
+  }
+  return bestTable | (bestErr * 8);
 }
 
 function mergeLetters(dest, pairs, src) {
@@ -319,104 +384,125 @@ function mergeLetters(dest, pairs, src) {
 
 function encodeEtc2Block(rgba, w, h, bx, by) {
   let bestErr = 0x7fffffff;
-  let best = null;
-  const codes = new Uint8Array(16);
-  const scratch = new Uint8Array(16);
+  let bestDiff = 0;
+  let bestFlip = 0;
+  let bestT0 = 0;
+  let bestT1 = 0;
+  let q0r = 0;
+  let q0g = 0;
+  let q0b = 0;
+  let q1r = 0;
+  let q1g = 0;
+  let q1b = 0;
+  let b5r = 0;
+  let b5g = 0;
+  let b5b = 0;
+  let dR = 0;
+  let dG = 0;
+  let dB = 0;
 
   for (let flip = 0; flip < 2; flip++) {
     const p0 = SUB_PAIRS[flip][0];
     const p1 = SUB_PAIRS[flip][1];
-    const c0 = new Uint8Array(16);
-    const c1 = new Uint8Array(16);
-    const ind0 = bestIndividual(rgba, w, h, bx, by, p0, c0);
-    const ind1 = bestIndividual(rgba, w, h, bx, by, p1, c1);
-    const indErr = ind0.err + ind1.err;
+    bestIndividual(rgba, w, h, bx, by, p0, subCodes0, indHold);
+    const e0 = indHold.err;
+    const t0 = indHold.table;
+    const r0 = indHold.r;
+    const g0 = indHold.g;
+    const b0 = indHold.b;
+    bestIndividual(rgba, w, h, bx, by, p1, subCodes1, indHold);
+    const indErr = e0 + indHold.err;
     if (indErr < bestErr) {
       bestErr = indErr;
-      codes.set(c0);
-      mergeLetters(codes, p1, c1);
-      best = {
-        diff: 0,
-        flip,
-        c0q: [q4(ind0.base[0]), q4(ind0.base[1]), q4(ind0.base[2])],
-        c1q: [q4(ind1.base[0]), q4(ind1.base[1]), q4(ind1.base[2])],
-        t0: ind0.table,
-        t1: ind1.table,
-        codes: codes.slice(),
-      };
+      bestDiff = 0;
+      bestFlip = flip;
+      bestT0 = t0;
+      bestT1 = indHold.table;
+      q0r = q4(r0);
+      q0g = q4(g0);
+      q0b = q4(b0);
+      q1r = q4(indHold.r);
+      q1g = q4(indHold.g);
+      q1b = q4(indHold.b);
+      bestCodes.set(subCodes0);
+      mergeLetters(bestCodes, p1, subCodes1);
     }
 
-    const m0 = subMean(rgba, w, h, bx, by, p0);
-    const m1 = subMean(rgba, w, h, bx, by, p1);
-    const a = [q5(m0[0]), q5(m0[1]), q5(m0[2])];
-    const b = [q5(m1[0]), q5(m1[1]), q5(m1[2])];
-    const dlt = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    if (dlt[0] >= -4 && dlt[0] <= 3 && dlt[1] >= -4 && dlt[1] <= 3 && dlt[2] >= -4 && dlt[2] <= 3) {
-      const base0 = [e5(a[0]), e5(a[1]), e5(a[2])];
-      const base1 = [e5(a[0] + dlt[0]), e5(a[1] + dlt[1]), e5(a[2] + dlt[2])];
-      const s0 = scoreFixed(rgba, w, h, bx, by, p0, base0, scratch);
-      c0.set(scratch);
-      const s1 = scoreFixed(rgba, w, h, bx, by, p1, base1, scratch);
-      c1.set(scratch);
-      const err = s0.err + s1.err;
+    subMeanInto(rgba, w, h, bx, by, p0, meanScratch);
+    const m0r = meanScratch[0];
+    const m0g = meanScratch[1];
+    const m0b = meanScratch[2];
+    subMeanInto(rgba, w, h, bx, by, p1, meanScratch);
+    const a0 = q5(m0r);
+    const a1 = q5(m0g);
+    const a2 = q5(m0b);
+    const dlt0 = q5(meanScratch[0]) - a0;
+    const dlt1 = q5(meanScratch[1]) - a1;
+    const dlt2 = q5(meanScratch[2]) - a2;
+    if (dlt0 >= -4 && dlt0 <= 3 && dlt1 >= -4 && dlt1 <= 3 && dlt2 >= -4 && dlt2 <= 3) {
+      const s0 = scoreFixed(rgba, w, h, bx, by, p0, e5(a0), e5(a1), e5(a2), subCodes0);
+      const s1 = scoreFixed(
+        rgba, w, h, bx, by, p1,
+        e5(a0 + dlt0), e5(a1 + dlt1), e5(a2 + dlt2),
+        subCodes1
+      );
+      const err = (s0 >> 3) + (s1 >> 3);
       if (err < bestErr) {
         bestErr = err;
-        codes.set(c0);
-        mergeLetters(codes, p1, c1);
-        best = {
-          diff: 1,
-          flip,
-          base5: a,
-          delta: dlt,
-          t0: s0.table,
-          t1: s1.table,
-          codes: codes.slice(),
-        };
+        bestDiff = 1;
+        bestFlip = flip;
+        bestT0 = s0 & 7;
+        bestT1 = s1 & 7;
+        b5r = a0;
+        b5g = a1;
+        b5b = a2;
+        dR = dlt0;
+        dG = dlt1;
+        dB = dlt2;
+        bestCodes.set(subCodes0);
+        mergeLetters(bestCodes, p1, subCodes1);
       }
     }
   }
 
-  let word = 0n;
-  if (!best.diff) {
-    const c0 = best.c0q;
-    const c1 = best.c1q;
-    word |= BigInt(c0[0] & 15) << 60n;
-    word |= BigInt(c1[0] & 15) << 56n;
-    word |= BigInt(c0[1] & 15) << 52n;
-    word |= BigInt(c1[1] & 15) << 48n;
-    word |= BigInt(c0[2] & 15) << 44n;
-    word |= BigInt(c1[2] & 15) << 40n;
+  let hi = 0;
+  if (!bestDiff) {
+    hi |= (q0r & 15) << 28;
+    hi |= (q1r & 15) << 24;
+    hi |= (q0g & 15) << 20;
+    hi |= (q1g & 15) << 16;
+    hi |= (q0b & 15) << 12;
+    hi |= (q1b & 15) << 8;
   } else {
     const pack = (base, delta) => ((base & 31) << 3) | (delta & 7);
-    word |= BigInt(pack(best.base5[0], best.delta[0])) << 56n;
-    word |= BigInt(pack(best.base5[1], best.delta[1])) << 48n;
-    word |= BigInt(pack(best.base5[2], best.delta[2])) << 40n;
-    word |= 1n << 33n;
+    hi |= (pack(b5r, dR) & 255) << 24;
+    hi |= (pack(b5g, dG) & 255) << 16;
+    hi |= (pack(b5b, dB) & 255) << 8;
+    hi |= 1 << 1;
   }
-  word |= BigInt(best.t0 & 7) << 37n;
-  word |= BigInt(best.t1 & 7) << 34n;
-  word |= BigInt(best.flip & 1) << 32n;
-  const sel = best.codes;
+  hi |= (bestT0 & 7) << 5;
+  hi |= (bestT1 & 7) << 2;
+  hi |= bestFlip & 1;
+  let lo = 0;
   for (let i = 0; i < 16; i++) {
-    const code = BigInt(sel[i] & 3);
-    word |= ((code >> 1n) & 1n) << BigInt(16 + i);
-    word |= (code & 1n) << BigInt(i);
+    const code = bestCodes[i] & 3;
+    lo |= ((code >> 1) & 1) << (16 + i);
+    lo |= (code & 1) << i;
   }
-  const out = new Uint8Array(8);
-  writeBE64(out, 0, word);
-  return out;
+  writeHiLo(etcOut, hi, lo);
 }
 
 function encodeEacBlock(rgba, w, h, bx, by) {
-  const alphas = new Uint8Array(16);
   let mn = 255;
   let mx = 0;
   let sum = 0;
+  const ox = bx * 4;
+  const oy = by * 4;
   for (let x = 0; x < 4; x++) {
     for (let y = 0; y < 4; y++) {
-      const s = sample3(rgba, w, h, bx * 4 + x, by * 4 + y);
-      const a = rgba[s[3] + 3];
-      alphas[x * 4 + y] = a;
+      const i = sampleAt(rgba, w, h, ox + x, oy + y);
+      const a = rgba[i + 3];
+      eacAlphas[x * 4 + y] = a;
       if (a < mn) mn = a;
       if (a > mx) mx = a;
       sum += a;
@@ -425,17 +511,18 @@ function encodeEacBlock(rgba, w, h, bx, by) {
   let base = 0;
   let mult = 1;
   let table = 13;
-  const idx = new Uint8Array(16);
   if (mn === mx) {
     base = mn;
-    idx.fill(4);
+    eacIdx.fill(4);
   } else {
     const avg = Math.round(sum / 16);
-    const bases = avg === mn || avg === mx ? [avg, mn, mx] : [avg, mn, mx];
+    const bA = avg;
+    const bB = mn;
+    const bC = mx;
     let bestErr = 0x7fffffff;
     const spanHint = Math.max(1, mx - mn);
-    for (let bi = 0; bi < bases.length; bi++) {
-      const b0 = bases[bi];
+    for (let bi = 0; bi < 3; bi++) {
+      const b0 = bi === 0 ? bA : bi === 1 ? bB : bC;
       for (let t = 0; t < 16; t++) {
         const mods = EAC_MOD[t];
         let peak = 1;
@@ -451,12 +538,11 @@ function encodeEacBlock(rgba, w, h, bx, by) {
           if (m < 1) m = 1;
           else if (m > 15) m = 15;
           let err = 0;
-          const trial = new Uint8Array(16);
           let worse = false;
           for (let i = 0; i < 16; i++) {
             let bd = 0x7fffffff;
             let bk = 0;
-            const av = alphas[i];
+            const av = eacAlphas[i];
             for (let k = 0; k < 8; k++) {
               let v = b0 + mods[k] * m;
               if (v < 0) v = 0;
@@ -468,7 +554,7 @@ function encodeEacBlock(rgba, w, h, bx, by) {
                 bk = k;
               }
             }
-            trial[i] = bk;
+            eacTrial[i] = bk;
             err += bd;
             if (err >= bestErr) {
               worse = true;
@@ -480,42 +566,59 @@ function encodeEacBlock(rgba, w, h, bx, by) {
             base = b0;
             mult = m;
             table = t;
-            idx.set(trial);
+            eacIdx.set(eacTrial);
           }
         }
       }
     }
   }
-  let word = (BigInt(base & 255) << 56n) | (BigInt(mult & 15) << 52n) | (BigInt(table & 15) << 48n);
+  let hi = ((base & 255) << 24) | ((mult & 15) << 20) | ((table & 15) << 16);
+  let lo = 0;
   for (let i = 0; i < 16; i++) {
-    word |= BigInt(idx[i] & 7) << BigInt(45 - 3 * i);
+    const bit = 45 - 3 * i;
+    const v = eacIdx[i] & 7;
+    if (bit >= 32) {
+      hi |= v << (bit - 32);
+    } else if (bit + 2 < 32) {
+      lo |= v << bit;
+    } else {
+      const loBits = 32 - bit;
+      lo |= (v & ((1 << loBits) - 1)) << bit;
+      hi |= v >>> loBits;
+    }
   }
-  const out = new Uint8Array(8);
-  writeBE64(out, 0, word);
-  return out;
+  writeHiLo(eacOut, hi, lo);
+}
+
+async function breathe(onStatus, label, done, total, clock) {
+  if (!onStatus) return;
+  const now = performance.now();
+  if (now - clock.t < 16) return;
+  onStatus(`${label} ${Math.round((done / total) * 100)}%`);
+  await new Promise((r) => setTimeout(r, 0));
+  clock.t = performance.now();
 }
 
 async function encodeEtc2Level(rgba, w, h, withAlpha, dest, offset, onStatus, label) {
   const bw = (w + 3) >> 2;
   const bh = (h + 3) >> 2;
   const stride = withAlpha ? 16 : 8;
+  const total = bw * bh;
+  const clock = { t: performance.now() };
   for (let by = 0; by < bh; by++) {
-    if (onStatus && by > 0 && (by & 31) === 0) {
-      onStatus(`${label} ${Math.round((by / bh) * 100)}%`);
-      await new Promise((r) => setTimeout(r, 0));
-    }
     for (let bx = 0; bx < bw; bx++) {
-      const rgb = encodeEtc2Block(rgba, w, h, bx, by);
       const at = offset + (by * bw + bx) * stride;
       if (withAlpha) {
-        dest.set(encodeEacBlock(rgba, w, h, bx, by), at);
-        dest.set(rgb, at + 8);
-      } else {
-        dest.set(rgb, at);
+        encodeEacBlock(rgba, w, h, bx, by);
+        dest.set(eacOut, at);
       }
+      encodeEtc2Block(rgba, w, h, bx, by);
+      dest.set(etcOut, at + (withAlpha ? 8 : 0));
+      if (onStatus && (bx & 31) === 31) await breathe(onStatus, label, by * bw + bx, total, clock);
     }
+    if (onStatus) await breathe(onStatus, label, (by + 1) * bw, total, clock);
   }
-  return bw * bh * stride;
+  return total * stride;
 }
 
 function rgb565(r, g, b) {
@@ -703,18 +806,18 @@ async function encodeDxtLevel(rgba, w, h, dxt5, dest, offset, onStatus, label) {
   const bw = (w + 3) >> 2;
   const bh = (h + 3) >> 2;
   const stride = dxt5 ? 16 : 8;
+  const total = bw * bh;
+  const clock = { t: performance.now() };
   for (let by = 0; by < bh; by++) {
-    if (onStatus && by > 0 && (by & 31) === 0) {
-      onStatus(`${label} ${Math.round((by / bh) * 100)}%`);
-      await new Promise((r) => setTimeout(r, 0));
-    }
     for (let bx = 0; bx < bw; bx++) {
       const g = gatherDxt(rgba, w, h, bx, by);
       const block = dxt5 ? encodeBc3Block(g.pix) : encodeBc1Block(g.pix, g.transparent);
       dest.set(block, offset + (by * bw + bx) * stride);
+      if (onStatus && (bx & 31) === 31) await breathe(onStatus, label, by * bw + bx, total, clock);
     }
+    if (onStatus) await breathe(onStatus, label, (by + 1) * bw, total, clock);
   }
-  return bw * bh * stride;
+  return total * stride;
 }
 
 async function encodeChain(rgba, w, h, fmt, onStatus) {
@@ -845,7 +948,10 @@ export async function encodeRgbaToTtx(rgba, width, height, opts = {}) {
   const onStatus = opts.onStatus;
   const src = opts.flip ? flipCopy(rgba, width, height) : rgba;
   const { payload, mips } = await encodeChain(src, width, height, fmt, onStatus);
-  if (onStatus) onStatus("Compressing TTX…");
+  if (onStatus) {
+    onStatus("Compressing TTX…");
+    await new Promise((r) => setTimeout(r, 0));
+  }
   const plain = buildPlain(fmt, width, height, payload, mips);
   // Same cut as the Python encoder: inflate(file) == plain[0x20:].
   const inner = plain.subarray(32);
