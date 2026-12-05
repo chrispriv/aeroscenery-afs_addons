@@ -1,5 +1,7 @@
 import { warmDecoders, decodeAeroflyAsset, decodeTtx, rgbaToPngBlob } from "./decode.js";
-import { encodeRgbaToTtx, imageFileToRgba } from "./encode_ttx.js";
+// Bump this token together with index.html. Edge keeps imported modules after
+// Ctrl+F5, so a new URL is what actually loads a changed encoder.
+import { encodeRgbaToTtx, imageFileToRgba } from "./encode_ttx.js?v=20261205e";
 import { wavToTsb, pcmToWavBlob } from "./tsb.js";
 
 const drop = document.getElementById("drop");

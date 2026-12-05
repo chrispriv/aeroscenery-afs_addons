@@ -590,12 +590,37 @@ function encodeEacBlock(rgba, w, h, bx, by) {
   writeHiLo(eacOut, hi, lo);
 }
 
+// setTimeout(0) is clamped in Edge (efficiency mode, and any background tab)
+// often to one wake-up per second. Hundreds of those pauses turn a ~10s
+// encode into minutes. scheduler.yield / MessageChannel are not on that clamp.
+// A hidden tab skips the pause and keeps computing at full speed.
+function yieldToUi() {
+  const sched = globalThis.scheduler;
+  if (sched && typeof sched.yield === "function") return sched.yield();
+  if (typeof MessageChannel === "function") {
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        channel.port2.close();
+        resolve();
+      };
+      channel.port2.postMessage(0);
+    });
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 async function breathe(onStatus, label, done, total, clock) {
   if (!onStatus) return;
   const now = performance.now();
-  if (now - clock.t < 16) return;
+  if (now - clock.t < 48) return;
   onStatus(`${label} ${Math.round((done / total) * 100)}%`);
-  await new Promise((r) => setTimeout(r, 0));
+  if (typeof document !== "undefined" && document.hidden) {
+    clock.t = now;
+    return;
+  }
+  await yieldToUi();
   clock.t = performance.now();
 }
 
@@ -950,7 +975,7 @@ export async function encodeRgbaToTtx(rgba, width, height, opts = {}) {
   const { payload, mips } = await encodeChain(src, width, height, fmt, onStatus);
   if (onStatus) {
     onStatus("Compressing TTX…");
-    await new Promise((r) => setTimeout(r, 0));
+    await yieldToUi();
   }
   const plain = buildPlain(fmt, width, height, payload, mips);
   // Same cut as the Python encoder: inflate(file) == plain[0x20:].
