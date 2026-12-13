@@ -1,10 +1,10 @@
 ---
 layout: default
-title:  Seychelles
+title:  Seychelles Photo Scenery
 country: SC
 ---
 
-# Seychelles
+# Seychelles Photo Scenery
 
 <img class="hero-image"
 src="../assets/images/scenery/sc_seychelles/hero.jpg">
