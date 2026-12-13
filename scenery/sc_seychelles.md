@@ -11,9 +11,9 @@ src="../assets/images/scenery/sc_seychelles/hero.jpg">
 
 ## Description
 
-Photo scenery covering all islands of Seychelles including ... (work in progress)
+Photo scenery covering all islands of Seychelles including the main island Mahe and Praslin.
 
-There are 2 small airports for ### included as well as elevation data.
+There are two small islands airports in the upper north for Bird and Denis Island included as well as elevation data.
 
 <div class="tag-container">
 
@@ -100,12 +100,12 @@ There are 2 small airports for ### included as well as elevation data.
 
 <div class="download-panel">
 
-<a class="download-button" href="">
-Download Images (###.# MB)
+<a class="download-button" href="https://drive.google.com/file/d/1OLlulcYWPD_KlSFhlUWxCgNcl3fwHz7j/view?usp=drive_link">
+Download Images (184.0 MB)
 </a>
 
-<a class="download-button" href="">
-Download Data FS4 (##.# MB)
+<a class="download-button" href="https://drive.google.com/file/d/1u63Ua3Nma3iExDI3BGg7VsVjssKVGdBt/view?usp=drive_link">
+Download Data FS4 (396.0 KB)
 </a>
 
 </div>
@@ -116,12 +116,12 @@ Download Data FS4 (##.# MB)
 
 <div class="download-panel">
 
-<a class="download-button" href="">
-Download Images (###.# MB)
+<a class="download-button" href="https://drive.google.com/file/d/19zsp7vEpibJ8ZDX0gTbdK-QBqpFY_0bJ/view?usp=drive_link">
+Download Images (93.5 MB)
 </a>
 
-<a class="download-button" href="">
-Download Data FSG (#.# MB)
+<a class="download-button" href="https://drive.google.com/file/d/1NBjn2gryWViinsNmw0EtKRDYpVXxlS7G/view?usp=drive_link">
+Download Data FSG (376.0 KB)
 </a>
 
 
