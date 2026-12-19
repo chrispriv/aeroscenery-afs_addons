@@ -6,12 +6,12 @@ title: Maledives
 
 <div class="scenery-grid">
 
-<a class="scenery-card" href="../scenery/mv_male.html">
+<a class="scenery-card" href="../scenery/mv_maledives.html">
 
 <img src="../assets/images/scenery/mv_male.jpg">
 
 <div class="scenery-content">
-<h2>Malé Photo Scenery</h2>
+<h2>Maledives Photo Scenery</h2>
 
 <div class="tag-container">
 
