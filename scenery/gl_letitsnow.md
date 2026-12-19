@@ -102,12 +102,12 @@ Carefully read the enclosed documentation on how to install Reshade and the fx s
 
 <div class="download-panel">
 
-<a class="download-button" href="https://drive.google.com/file/d/16jzKW1fJsLD7ffAhDq7HHCif5agxGRpe/view?usp=drive_link">
-Download ReShade fx(16 KB)
+<a class="download-button" href="https://drive.google.com/file/d/1wm-lgLKJBWsuR74D-mNXGPKLbNXOfkBT/view?usp=sharing">
+Download ReShade fx (5 KB)
 </a>
 
 <a class="download-button" href="https://docs.google.com/document/d/1mqjKdzGfs74xpvMjs-FVR8d7Ipb2srgT/edit?usp=drive_link&ouid=107351062562473995186&rtpof=true&sd=true">
-Download Manual (5 KB)
+Manual (5 KB)
 </a>
 
 </div>
