@@ -114,24 +114,6 @@ Download Manual (5 KB)
 
 ---
 
-# References
-
-- ...
-
----
-
-# Credits
-
-- ...
-
----
-
-# Installation
-
-- [FS4 Desktop Installation](../install/fs4.html)
-
----
-
 # License
 
 - [License Information](../license/license.html)
