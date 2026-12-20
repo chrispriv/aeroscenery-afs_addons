@@ -97,7 +97,7 @@ High quality freeware addons for:
 
   <div class="country-overlay">
     <h2>🇬🇷 Greece</h2>
-    <p>1 Scenery (6 Regions)</p>
+    <p>1 Scenery (7 Regions)</p>
   </div>
 </a>
 
@@ -254,12 +254,21 @@ High quality freeware addons for:
   </div>
 </a>
 
+<a class="country-card" href="countries/sc.html">
+  <img src="assets/images/countries/sc.jpg">
+
+  <div class="country-overlay">
+    <h2>🇸🇨 Seychelles</h2>
+    <p>1 Scenerie</p>
+  </div>
+</a>
+
 <a class="country-card" href="countries/th.html">
   <img src="assets/images/countries/th.jpg">
 
   <div class="country-overlay">
     <h2>🇹🇭 Thailand</h2>
-    <p>1 Scenery</p>
+    <p>2 Sceneries</p>
   </div>
 </a>
 

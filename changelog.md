@@ -4,6 +4,11 @@ title: Change Log
 ---
 
 # Change Log
+## 2026-12-20
+- 🇹🇭 [Bangkok Photo Scenery](scenery/th_bangkok.html) released / v1.0
+- 🇸🇨 [Seychelles Photo Scenery](scenery/sc_seychelles.html) released / v1.0
+- 🇬🇷 [Aegean Islands Scenery](scenery/gr_aegeanislands.html) updated / v1.1
+- 🌍[Let It Snow Winter Scenery (Reshade for PC)](scenery/gl_letitsnow.html) released / v1.0
 
 ## 2026-11-21
 - 🇵🇰 [Skardu Mountain Photo Scenery](scenery/pk_skardu.html) released / v1.0
