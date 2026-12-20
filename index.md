@@ -308,4 +308,13 @@ High quality freeware addons for:
   </div>
 </a>
 
+<a class="country-card" href="countries/gl.html">
+  <img src="assets/images/countries/gl.jpg">
+
+  <div class="country-overlay">
+    <h2>🌍 Global</h2>
+    <p>1 Scenery</p>
+  </div>
+</a>
+
 </div>

@@ -107,7 +107,7 @@ Download ReShade fx (5 KB)
 </a>
 
 <a class="download-button" href="../assets/images/scenery/gl_letitsnow/README_WinterSnow.html">
-Manual (5 KB)
+Manual
 </a>
 
 </div>

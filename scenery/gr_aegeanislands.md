@@ -46,7 +46,7 @@ An elevation fix was made especially for some costal and airport areas. The airp
 ### Part 6
 - Crete
 
-### Part 7
+### Part 7 (new)
 - Skiathos
 - Skiros
 
@@ -224,8 +224,8 @@ Download Images - Part 5 (855.4 MB)
 Download Images - Part 6 (1.85 GB)
 </a>
 
-<a class="download-button" href="">
-Download Images - Part 7 (#.# GB)
+<a class="download-button" href="https://drive.google.com/file/d/1DNLz62zPBSwlJhUGZDuuh6H24b1VKpXH/view?usp=drive_link">
+Download Images - Part 7 (321.5 MB)
 </a>
 
 <a class="download-button" href="https://drive.google.com/file/d/1sOLdPdM1z1GBcp2l0Z34Pr1-H1sAickE/view?usp=drive_link">
@@ -264,8 +264,8 @@ Download Images - Part 5 (290.1 MB)
 Download Images - Part 6 (1.68 GB)
 </a>
 
-<a class="download-button" href="https://drive.google.com/file/d/1T_ZmuaDXGORx9dSknqGp42cTb8LiWNer/view?usp=drive_link">
-Download Images - Part 7 (#.# GB)
+<a class="download-button" href="https://drive.google.com/file/d/10U0FL8zdO7CPUdmQZ3T9Ab5fYQVeMjvr/view?usp=drive_link">
+Download Images - Part 7 (202.2 MB)
 </a>
 
 <a class="download-button" href="https://drive.google.com/file/d/13ljN5pWIXFcC7bVDtiYGqscXES9z4H4Q/view?usp=drive_link">
